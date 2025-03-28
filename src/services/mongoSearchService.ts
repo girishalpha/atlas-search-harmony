@@ -1,5 +1,5 @@
 
-import { toast } from "@/components/ui/sonner";
+import { toast } from "sonner";
 
 const MONGODB_ATLAS_PROJECT_ID = "67e52187e59dca696d4595f9";
 const MONGODB_ATLAS_PUBLIC_KEY = "wbiillmn";

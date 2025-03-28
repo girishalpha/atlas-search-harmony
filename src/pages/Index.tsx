@@ -1,32 +1,26 @@
-
 import { useState, useEffect } from "react";
 import { Toaster } from "sonner";
-import { performAtlasSearch, getCollections } from "@/services/mongoSearchService";
 import Header from "@/components/Header";
 import SearchBar from "@/components/SearchBar";
-import SearchResults from "@/components/SearchResults";
+import ResultsTableView from "@/components/ResultsTableView";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
-
-interface SearchResult {
-  id: string;
-  score: number;
-  [key: string]: any;
-}
+import { searchService, SearchResult } from "@/services/searchService";
+import { useToast } from "@/components/ui/use-toast";
 
 const Index = () => {
   const [collections, setCollections] = useState<string[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingCollections, setIsLoadingCollections] = useState(true);
-  const [totalCount, setTotalCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     const loadCollections = async () => {
       try {
         setIsLoadingCollections(true);
-        const collectionsList = await getCollections();
+        const collectionsList = await searchService.getCollections();
         setCollections(collectionsList);
         setError(null);
       } catch (err) {
@@ -46,9 +40,8 @@ const Index = () => {
     setError(null);
 
     try {
-      const response = await performAtlasSearch(collection, query);
+      const response = await searchService.search(query, collection);
       setResults(response.results);
-      setTotalCount(response.totalCount);
     } catch (err) {
       setError("Search failed. Please check your query and try again.");
       console.error(err);
@@ -85,11 +78,10 @@ const Index = () => {
           isLoading={isLoading || isLoadingCollections} 
         />
 
-        <div className="w-full max-w-4xl">
-          <SearchResults 
+        <div className="w-full max-w-[95vw]">
+          <ResultsTableView 
             results={results} 
             isLoading={isLoading}
-            totalCount={totalCount}
           />
         </div>
       </main>

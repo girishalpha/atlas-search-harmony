@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useMemo } from "react";
 import {
   Table,
@@ -10,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, Download, Settings2, Table2, FileJson, User } from "lucide-react";
+import { Search, Download, Settings2, Table2, FileJson, User, Maximize2, Minimize2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +36,7 @@ import {
 } from "@/components/ui/tooltip";
 import dynamic from 'next/dynamic';
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { useFullscreen } from "@/components/ui/use-fullscreen";
 
 // Dynamically import ReactJsonView with no SSR
 const ReactJsonView = dynamic(() => import('react-json-view'), {
@@ -55,6 +58,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
   const [activeTab, setActiveTab] = useState("table");
   const [selectedProfile, setSelectedProfile] = useState<any>(null);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const { isFullscreen, ref: fullscreenRef, toggle } = useFullscreen();
 
   const allKeys = useMemo(() => {
     const keys = Array.from(
@@ -199,7 +203,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-200px)] bg-white/95 backdrop-blur-sm rounded-lg border shadow-sm">
+    <div className="flex flex-col h-[calc(100vh-200px)] bg-white/95 backdrop-blur-sm rounded-lg border shadow-sm" ref={fullscreenRef}>
       {/* Header Controls */}
       <div className="flex items-center justify-between p-4 border-b bg-white/95 backdrop-blur-sm">
         <div className="flex items-center gap-4">
@@ -224,6 +228,24 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
           </Tabs>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggle}
+            className="flex items-center gap-2"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="w-4 h-4" />
+                Exit Fullscreen
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-4 h-4" />
+                Fullscreen
+              </>
+            )}
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="bg-white hover:bg-gray-100">

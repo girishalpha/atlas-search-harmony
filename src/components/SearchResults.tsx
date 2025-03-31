@@ -29,11 +29,11 @@ const SearchResults = ({ results, isLoading, totalCount = 0 }: SearchResultsProp
         {Array.from({ length: 3 }).map((_, i) => (
           <Card key={i} className="w-full">
             <CardHeader className="pb-2">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="w-1/3 h-5" />
+              <Skeleton className="w-1/2 h-4" />
             </CardHeader>
             <CardContent>
-              <Skeleton className="h-16 w-full" />
+              <Skeleton className="w-full h-16" />
             </CardContent>
           </Card>
         ))}
@@ -60,7 +60,7 @@ const SearchResults = ({ results, isLoading, totalCount = 0 }: SearchResultsProp
       )}
       
       <ScrollArea className="h-[calc(100vh-280px)]">
-        <div className="space-y-4 pr-4">
+        <div className="pr-4 space-y-4">
           {results.map((result) => (
             <ResultCard key={result.id} result={result} />
           ))}
@@ -79,7 +79,7 @@ function ResultCard({ result }: { result: SearchResult }) {
   return (
     <Card className="w-full overflow-hidden">
       <CardHeader className="pb-2">
-        <div className="flex justify-between items-start">
+        <div className="flex items-start justify-between">
           <CardTitle className="text-lg">
             {result.name || result.title || `Document ${result.id.slice(0, 8)}...`}
           </CardTitle>
@@ -92,7 +92,7 @@ function ResultCard({ result }: { result: SearchResult }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <pre className="text-sm bg-muted p-4 rounded-md overflow-auto max-h-60">
+        <pre className="p-4 overflow-auto text-sm rounded-md bg-muted max-h-60">
           {JSON.stringify(fieldsToDisplay.length > 0 ? Object.fromEntries(fieldsToDisplay) : result, null, 2)}
         </pre>
       </CardContent>

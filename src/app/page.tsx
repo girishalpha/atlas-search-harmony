@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { searchService, SearchResult } from "@/services/searchService";
 import { useToast } from "@/components/ui/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function Home() {
   const [collections, setCollections] = useState<string[]>([]);
@@ -53,17 +54,20 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-background">
       <Toaster position="top-center" />
       <Header />
 
       <main className="flex-1 flex flex-col items-center px-6 py-8 gap-8">
         <div className="text-center max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-tight mb-3">
-            MongoDB Atlas Search
+          <h1 className="text-4xl font-bold tracking-tight mb-4 text-primary">
+            Atlas Search Harmony
+          </h1>
+          <h2 className="text-2xl font-semibold mb-3 text-secondary-foreground">
+            Advanced Data Search Utility
           </h2>
-          <p className="text-muted-foreground">
-            Search your MongoDB Atlas data with powerful text search capabilities.
+          <p className="text-muted-foreground text-lg">
+            Search and analyze large-scale data with powerful text search capabilities.
           </p>
         </div>
 
@@ -74,17 +78,23 @@ export default function Home() {
           </Alert>
         )}
 
-        <SearchBar 
-          onSearch={handleSearch} 
-          collections={collections} 
-          isLoading={isLoading || isLoadingCollections} 
-        />
-
-        <div className="w-full max-w-[95vw]">
-          <ResultsTableView 
-            results={results} 
-            isLoading={isLoading}
+        <div className="w-full max-w-3xl">
+          <SearchBar 
+            onSearch={handleSearch} 
+            collections={collections} 
+            isLoading={isLoading || isLoadingCollections} 
           />
+        </div>
+
+        <div className="w-full max-w-[95vw] bg-white rounded-lg shadow-sm border">
+          <ScrollArea className="h-[calc(100vh-300px)]">
+            <div className="p-4">
+              <ResultsTableView 
+                results={results} 
+                isLoading={isLoading}
+              />
+            </div>
+          </ScrollArea>
         </div>
       </main>
     </div>

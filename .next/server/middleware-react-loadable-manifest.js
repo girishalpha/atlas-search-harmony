@@ -1,1 +1,1 @@
-self.__REACT_LOADABLE_MANIFEST="{}"
+self.__REACT_LOADABLE_MANIFEST="{\"..\\\\components\\\\ProfileView.tsx -> react-json-view\":{\"id\":\"..\\\\components\\\\ProfileView.tsx -> react-json-view\",\"files\":[\"static/chunks/_app-pages-browser_node_modules_react-json-view_dist_main_js.js\"]},\"..\\\\components\\\\ResultsTableView.tsx -> react-json-view\":{\"id\":\"..\\\\components\\\\ResultsTableView.tsx -> react-json-view\",\"files\":[\"static/chunks/_app-pages-browser_node_modules_react-json-view_dist_main_js.js\"]}}"

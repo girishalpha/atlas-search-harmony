@@ -92,7 +92,7 @@ function ResultCard({ result }: { result: SearchResult }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <pre className="text-sm bg-muted/50 p-4 rounded-md overflow-auto max-h-60">
+        <pre className="text-sm bg-muted p-4 rounded-md overflow-auto max-h-60">
           {JSON.stringify(fieldsToDisplay.length > 0 ? Object.fromEntries(fieldsToDisplay) : result, null, 2)}
         </pre>
       </CardContent>

@@ -1,26 +1,26 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
-import { Toaster } from "sonner";
+  import type { Metadata } from "next";
+  import { Inter } from "next/font/google";
+  import "./globals.css";
+  import { Toaster } from "sonner";
 
-const inter = Inter({ subsets: ["latin"] });
+  const inter = Inter({ subsets: ["latin"] });
 
-export const metadata: Metadata = {
-  title: "MongoDB Atlas Search",
-  description: "Search your MongoDB Atlas data with powerful text search capabilities",
-};
+  export const metadata: Metadata = {
+    title: "Atlas Search Harmony",
+    description: "Advanced search utility for analyzing large-scale data with powerful text search capabilities",
+  };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="en">
-      <body className={inter.className}>
-        {children}
-        <Toaster />
-      </body>
-    </html>
-  );
-}
+  export default function RootLayout({
+    children,
+  }: Readonly<{
+    children: React.ReactNode;
+  }>) {
+    return (
+      <html lang="en">
+        <body className={`${inter.className} bg-background text-foreground`}>
+          {children}
+          <Toaster />
+        </body>
+      </html>
+    );
+  }

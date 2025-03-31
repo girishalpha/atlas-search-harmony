@@ -1,22 +1,22 @@
-import { Database } from "lucide-react";
+import { Search } from "lucide-react";
 
 const Header = () => {
   return (
-    <header className="bg-white border-b h-16 flex items-center px-6">
+    <header className="flex items-center h-16 px-6 bg-white border-b shadow-sm">
       <div className="flex items-center gap-2">
-        <Database className="h-6 w-6 text-blue-600" />
-        <h1 className="text-xl font-semibold">Atlas Search Harmony</h1>
+        <Search className="w-6 h-6 text-primary" />
+        <h1 className="text-xl font-semibold text-foreground">Atlas Search Harmony</h1>
       </div>
-      <div className="ml-auto flex gap-4">
+      {/* <div className="flex gap-4 ml-auto">
         <a 
           href="https://www.mongodb.com/docs/atlas/atlas-search/" 
           target="_blank" 
           rel="noopener noreferrer"
-          className="text-sm text-blue-600 hover:underline"
+          className="text-sm transition-colors text-primary hover:text-primary/80"
         >
-          Atlas Search Docs
+          Documentation
         </a>
-      </div>
+      </div> */}
     </header>
   );
 };

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Table,
   TableBody,
@@ -8,16 +8,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ChevronDown, ChevronUp, Maximize2, Download, Filter, Settings2, Search, FileJson, Table2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Search, Download, Settings2, Table2, FileJson, User } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -25,12 +23,23 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ProfileView from "./ProfileView";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import dynamic from 'next/dynamic';
+import { LoadingScreen } from "@/components/ui/LoadingScreen";
+
+// Dynamically import ReactJsonView with no SSR
+const ReactJsonView = dynamic(() => import('react-json-view'), {
+  ssr: false,
+  loading: () => <div className="p-4">Loading JSON viewer...</div>
+});
 
 interface ResultsTableViewProps {
   results: any[];
@@ -44,8 +53,9 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
   const [activeTab, setActiveTab] = useState("table");
+  const [selectedProfile, setSelectedProfile] = useState<any>(null);
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
-  // Get all unique keys from all results
   const allKeys = useMemo(() => {
     const keys = Array.from(
       new Set(results.flatMap((result) => Object.keys(result)))
@@ -54,20 +64,9 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
     return keys;
   }, [results]);
 
-  // Initialize visible columns on first render
-  useEffect(() => {
+  React.useEffect(() => {
     setVisibleColumns(allKeys);
   }, [allKeys]);
-
-  const toggleRow = (id: string) => {
-    const newExpandedRows = new Set(expandedRows);
-    if (expandedRows.has(id)) {
-      newExpandedRows.delete(id);
-    } else {
-      newExpandedRows.add(id);
-    }
-    setExpandedRows(newExpandedRows);
-  };
 
   const formatValue = (value: any): string => {
     if (value === null || value === undefined) return '';
@@ -80,10 +79,6 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
     return String(value);
   };
 
-  const handleCellClick = (key: string, value: any) => {
-    setSelectedCell({ key, value });
-  };
-
   const handleSort = (key: string) => {
     setSortConfig((prev) => ({
       key,
@@ -91,253 +86,411 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
     }));
   };
 
-  const handleFilterChange = (key: string, value: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      [key]: value,
-    }));
+  const handleProfileNavigation = (direction: 'prev' | 'next') => {
+    const currentIndex = results.findIndex(profile => profile.id === selectedProfile?.id);
+    if (direction === 'next' && currentIndex < results.length - 1) {
+      setSelectedProfile(results[currentIndex + 1]);
+    } else if (direction === 'prev' && currentIndex > 0) {
+      setSelectedProfile(results[currentIndex - 1]);
+    }
   };
 
-  const handleColumnToggle = (column: string) => {
-    setVisibleColumns((prev) =>
-      prev.includes(column)
-        ? prev.filter((c) => c !== column)
-        : [...prev, column]
-    );
+  const handleRowSelect = (id: string) => {
+    const newSelectedRows = new Set(selectedRows);
+    if (selectedRows.has(id)) {
+      newSelectedRows.delete(id);
+    } else {
+      newSelectedRows.add(id);
+    }
+    setSelectedRows(newSelectedRows);
   };
 
-  const exportToCSV = () => {
-    const headers = visibleColumns.join(',');
-    const rows = results.map((result) =>
-      visibleColumns
-        .map((key) => {
+  const handleSelectAll = () => {
+    if (selectedRows.size === filteredResults.length) {
+      setSelectedRows(new Set());
+    } else {
+      setSelectedRows(new Set(filteredResults.map(result => result._id || result.id)));
+    }
+  };
+
+  const handleExport = (type: 'all' | 'selected') => {
+    const dataToExport = type === 'all' ? filteredResults : 
+      filteredResults.filter(result => selectedRows.has(result._id || result.id));
+    
+    const allKeys = Array.from(
+      new Set(dataToExport.flatMap(result => Object.keys(result)))
+    ).sort();
+
+    const csv = [
+      allKeys.join(','),
+      ...dataToExport.map(result =>
+        allKeys.map(key => {
           const value = result[key];
-          return typeof value === 'object'
-            ? JSON.stringify(value).replace(/"/g, '""')
-            : String(value).replace(/"/g, '""');
-        })
-        .join(',')
-    );
-    const csv = [headers, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+          if (Array.isArray(value)) {
+            return `"${value.join(';')}"`;
+          }
+          if (value && typeof value === 'object') {
+            return `"${JSON.stringify(value).replace(/"/g, '""')}"`;
+          }
+          if (value === null || value === undefined) {
+            return '';
+          }
+          const stringValue = String(value);
+          if (stringValue.includes(',') || stringValue.includes('"')) {
+            return `"${stringValue.replace(/"/g, '""')}"`;
+          }
+          return stringValue;
+        }).join(',')
+      ),
+    ].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'search-results.csv';
+    a.download = `search-results-${type}-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
   };
 
-  // Filter and sort results
-  const filteredAndSortedResults = useMemo(() => {
-    let filtered = [...results];
-
-    // Apply filters
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value) {
-        filtered = filtered.filter((result) =>
+  const filteredResults = useMemo(() => {
+    let filtered = results;
+    
+    if (Object.keys(filters).length > 0) {
+      filtered = filtered.filter((result) =>
+        Object.entries(filters).every(([key, value]) =>
           formatValue(result[key]).toLowerCase().includes(value.toLowerCase())
-        );
-      }
-    });
+        )
+      );
+    }
 
-    // Apply sorting
     if (sortConfig) {
-      filtered.sort((a, b) => {
-        const aValue = formatValue(a[sortConfig.key]);
-        const bValue = formatValue(b[sortConfig.key]);
-        return sortConfig.direction === 'asc'
-          ? aValue.localeCompare(bValue)
-          : bValue.localeCompare(aValue);
+      filtered = [...filtered].sort((a, b) => {
+        const aValue = a[sortConfig.key];
+        const bValue = b[sortConfig.key];
+        if (aValue === bValue) return 0;
+        if (aValue === null || aValue === undefined) return 1;
+        if (bValue === null || bValue === undefined) return -1;
+        const comparison = aValue < bValue ? -1 : 1;
+        return sortConfig.direction === 'asc' ? comparison : -comparison;
       });
     }
 
     return filtered;
   }, [results, filters, sortConfig]);
 
-  const activeFiltersCount = Object.values(filters).filter(Boolean).length;
+  React.useEffect(() => {
+    if (results.length > 0 && !selectedProfile) {
+      setSelectedProfile(results[0]);
+    }
+  }, [results, selectedProfile]);
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-[600px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   if (results.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[600px] text-muted-foreground">
-        <Search className="h-12 w-12 mb-4" />
-        <p className="text-lg">No results found</p>
+      <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
+        <Search className="w-8 h-8 mb-2" />
+        <p>No results found</p>
       </div>
     );
   }
 
   return (
-    <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2">
-              Search Results
-              <Badge variant="secondary" className="font-normal">
-                {filteredAndSortedResults.length} {filteredAndSortedResults.length === 1 ? 'result' : 'results'}
-              </Badge>
-            </CardTitle>
-            <CardDescription>
-              {activeFiltersCount > 0 && (
-                <span className="text-muted-foreground">
-                  {activeFiltersCount} {activeFiltersCount === 1 ? 'filter' : 'filters'} applied
-                </span>
-              )}
-            </CardDescription>
-          </div>
-          <div className="flex gap-2">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm">
-                        <Settings2 className="h-4 w-4 mr-2" />
-                        Columns
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-56">
-                      {allKeys.map((key) => (
-                        <DropdownMenuItem key={key} className="flex items-center gap-2">
-                          <Checkbox
-                            checked={visibleColumns.includes(key)}
-                            onCheckedChange={() => handleColumnToggle(key)}
-                          />
-                          <Label>{key}</Label>
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Toggle visible columns</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="sm" onClick={exportToCSV}>
-                    <Download className="h-4 w-4 mr-2" />
-                    Export CSV
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Download results as CSV</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </CardHeader>
-        <Separator />
-        <CardContent className="p-0">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="w-full justify-start border-b rounded-none bg-transparent p-0">
-              <TabsTrigger value="table" className="rounded-none border-b-2 data-[state=active]:border-primary">
-                <Table2 className="h-4 w-4 mr-2" />
-                Table View
+    <div className="flex flex-col h-[calc(100vh-200px)] bg-white/95 backdrop-blur-sm rounded-lg border shadow-sm">
+      {/* Header Controls */}
+      <div className="flex items-center justify-between p-4 border-b bg-white/95 backdrop-blur-sm">
+        <div className="flex items-center gap-4">
+          <Badge variant="outline" className="px-3 h-7 bg-white">
+            {filteredResults.length} results found
+          </Badge>
+          <Tabs defaultValue="table" value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="bg-white">
+              <TabsTrigger value="table" className="flex items-center gap-2 data-[state=active]:bg-gray-100">
+                <Table2 className="w-4 h-4" />
+                Table
               </TabsTrigger>
-              <TabsTrigger value="json" className="rounded-none border-b-2 data-[state=active]:border-primary">
-                <FileJson className="h-4 w-4 mr-2" />
-                JSON View
+              <TabsTrigger value="json" className="flex items-center gap-2 data-[state=active]:bg-gray-100">
+                <FileJson className="w-4 h-4" />
+                JSON
+              </TabsTrigger>
+              <TabsTrigger value="profile" className="flex items-center gap-2 data-[state=active]:bg-gray-100">
+                <User className="w-4 h-4" />
+                Profile
               </TabsTrigger>
             </TabsList>
-            <TabsContent value="table" className="p-0">
-              <ScrollArea className="h-[600px]">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[50px]"></TableHead>
-                      {visibleColumns.map((key) => (
-                        <TableHead key={key} className="cursor-pointer" onClick={() => handleSort(key)}>
-                          <div className="flex items-center gap-2">
-                            {key}
-                            {sortConfig?.key === key && (
-                              sortConfig.direction === 'asc' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
-                            )}
-                          </div>
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredAndSortedResults.map((result) => (
-                      <>
-                        <TableRow key={result._id}>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => toggleRow(result._id)}
-                            >
-                              {expandedRows.has(result._id) ? (
-                                <ChevronDown className="h-4 w-4" />
-                              ) : (
-                                <ChevronUp className="h-4 w-4" />
-                              )}
-                            </Button>
-                          </TableCell>
-                          {visibleColumns.map((key) => (
-                            <TableCell
-                              key={key}
-                              className="cursor-pointer"
-                              onClick={() => handleCellClick(key, result[key])}
-                            >
-                              {formatValue(result[key])}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                        {expandedRows.has(result._id) && (
-                          <TableRow>
-                            <TableCell colSpan={visibleColumns.length + 1}>
-                              <div className="p-4 bg-muted/50">
-                                <pre className="whitespace-pre-wrap">
-                                  {JSON.stringify(result, null, 2)}
-                                </pre>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </>
-                    ))}
-                  </TableBody>
-                </Table>
-              </ScrollArea>
-            </TabsContent>
-            <TabsContent value="json" className="p-0">
-              <ScrollArea className="h-[600px]">
-                <pre className="p-4">
-                  {JSON.stringify(filteredAndSortedResults, null, 2)}
-                </pre>
-              </ScrollArea>
-            </TabsContent>
           </Tabs>
-        </CardContent>
-      </Card>
+        </div>
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="bg-white hover:bg-gray-100">
+                <Settings2 className="w-4 h-4 mr-2" />
+                Columns
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48 max-h-[300px] overflow-y-auto bg-white/95 backdrop-blur-sm">
+              {allKeys.map((key) => (
+                <DropdownMenuItem key={key} className="flex items-center gap-2 hover:bg-gray-100">
+                  <Checkbox
+                    checked={visibleColumns.includes(key)}
+                    onCheckedChange={() => {
+                      setVisibleColumns((prev) =>
+                        prev.includes(key)
+                          ? prev.filter((k) => k !== key)
+                          : [...prev, key]
+                      );
+                    }}
+                  />
+                  <span className="truncate">{key}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="bg-white hover:bg-gray-100">
+                <Download className="w-4 h-4 mr-2" />
+                Export
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="bg-white">
+              <DropdownMenuItem onClick={() => handleExport('all')} className="hover:bg-gray-100">
+                Export All
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => handleExport('selected')}
+                disabled={selectedRows.size === 0}
+                className="hover:bg-gray-100"
+              >
+                Export Selected ({selectedRows.size})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {/* Content Area */}
+      <div className="relative flex-1">
+        {activeTab === "table" && (
+          <div className="absolute inset-0 overflow-auto">
+            <Table>
+              <TableHeader className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur-sm">
+                <TableRow>
+                  <TableHead className="sticky left-0 bg-white/95 backdrop-blur-sm w-[50px] z-30 border-r">
+                    <div className="flex items-center justify-center">
+                      <Checkbox
+                        checked={selectedRows.size === filteredResults.length}
+                        onCheckedChange={handleSelectAll}
+                      />
+                    </div>
+                  </TableHead>
+                  <TableHead className="sticky left-[50px] bg-white/95 backdrop-blur-sm w-[50px] z-30 border-r">
+                    <div className="flex items-center justify-center">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-8 h-8 p-0 hover:bg-gray-100"
+                      >
+                        <User className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TableHead>
+                  {visibleColumns.map((key) => (
+                    <TableHead key={key} className="min-w-[200px] px-4 border-r last:border-r-0 bg-white/95 backdrop-blur-sm">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleSort(key)}
+                          className="font-medium transition-colors hover:text-primary whitespace-nowrap"
+                        >
+                          {key}
+                          {sortConfig?.key === key && (
+                            <span className="ml-1">
+                              {sortConfig.direction === 'asc' ? '↑' : '↓'}
+                            </span>
+                          )}
+                        </button>
+                        <Input
+                          placeholder="Filter..."
+                          value={filters[key] || ''}
+                          onChange={(e) => {
+                            const newFilters = { ...filters };
+                            if (e.target.value) {
+                              newFilters[key] = e.target.value;
+                            } else {
+                              delete newFilters[key];
+                            }
+                            setFilters(newFilters);
+                          }}
+                          className="h-7 w-[100px]"
+                        />
+                      </div>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredResults.map((result) => (
+                  <TableRow key={result._id || result.id} className="hover:bg-gray-50">
+                    <TableCell className="sticky left-0 bg-white/95 backdrop-blur-sm z-20 w-[50px] border-r">
+                      <div className="flex items-center justify-center">
+                        <Checkbox
+                          checked={selectedRows.has(result._id || result.id)}
+                          onCheckedChange={() => handleRowSelect(result._id || result.id)}
+                        />
+                      </div>
+                    </TableCell>
+                    <TableCell className="sticky left-[50px] bg-white/95 backdrop-blur-sm z-20 w-[50px] border-r">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedProfile(result);
+                          setActiveTab("profile");
+                        }}
+                        className="hover:bg-gray-100"
+                      >
+                        <User className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                    {visibleColumns.map((key) => (
+                      <TableCell
+                        key={key}
+                        className="px-4 min-w-[200px] max-w-[300px] truncate cursor-pointer hover:bg-gray-50 border-r last:border-r-0"
+                        onClick={() => setSelectedCell({ key, value: result[key] })}
+                      >
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="block truncate">
+                                {formatValue(result[key])}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <div className="max-w-xs bg-white/95 backdrop-blur-sm p-2 rounded shadow-lg">
+                                {typeof result[key] === 'object' ? (
+                                  <pre className="text-xs whitespace-pre-wrap text-gray-900">
+                                    {JSON.stringify(result[key], null, 2)}
+                                  </pre>
+                                ) : (
+                                  formatValue(result[key])
+                                )}
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        {activeTab === "json" && (
+          <div className="absolute inset-0 p-4 overflow-auto">
+            <div className="p-4 border rounded-md bg-white">
+              <ReactJsonView
+                src={filteredResults}
+                theme={{
+                  base00: '#ffffff',
+                  base01: '#f8f9fa',
+                  base02: '#e9ecef',
+                  base03: '#6c757d',
+                  base04: '#adb5bd',
+                  base05: '#212529',
+                  base06: '#343a40',
+                  base07: '#495057',
+                  base08: '#dc3545',
+                  base09: '#fd7e14',
+                  base0A: '#ffc107',
+                  base0B: '#28a745',
+                  base0C: '#17a2b8',
+                  base0D: '#007bff',
+                  base0E: '#6f42c1',
+                  base0F: '#e83e8c',
+                }}
+                name={false}
+                displayDataTypes={false}
+                enableClipboard={true}
+                collapsed={2}
+                indentWidth={2}
+                style={{
+                  backgroundColor: '#ffffff',
+                  fontSize: '14px',
+                  fontFamily: 'monospace',
+                  padding: '1rem',
+                  borderRadius: '0.5rem',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === "profile" && selectedProfile && (
+          <div className="absolute inset-0 overflow-auto">
+            <ProfileView 
+              data={selectedProfile} 
+              allProfiles={results}
+              onNavigate={handleProfileNavigation}
+            />
+          </div>
+        )}
+      </div>
 
       <Dialog open={!!selectedCell} onOpenChange={() => setSelectedCell(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-4xl max-h-[90vh] bg-white">
           <DialogHeader>
-            <DialogTitle>Cell Details</DialogTitle>
+            <DialogTitle className="text-lg font-semibold text-gray-900">{selectedCell?.key}</DialogTitle>
           </DialogHeader>
-          {selectedCell && (
-            <div className="mt-4">
-              <div className="font-semibold mb-2">{selectedCell.key}</div>
-              <pre className="whitespace-pre-wrap bg-muted p-4 rounded-lg">
-                {JSON.stringify(selectedCell.value, null, 2)}
-              </pre>
-            </div>
-          )}
+          <div className="p-6 border rounded-lg bg-white">
+            {selectedCell?.value instanceof Object ? (
+              <div className="space-y-4">
+                <ReactJsonView
+                  src={selectedCell.value}
+                  theme={{
+                    base00: '#ffffff',
+                    base01: '#f8f9fa',
+                    base02: '#e9ecef',
+                    base03: '#6c757d',
+                    base04: '#adb5bd',
+                    base05: '#212529',
+                    base06: '#343a40',
+                    base07: '#495057',
+                    base08: '#dc3545',
+                    base09: '#fd7e14',
+                    base0A: '#ffc107',
+                    base0B: '#28a745',
+                    base0C: '#17a2b8',
+                    base0D: '#007bff',
+                    base0E: '#6f42c1',
+                    base0F: '#e83e8c',
+                  }}
+                  name={false}
+                  displayDataTypes={false}
+                  enableClipboard={true}
+                  collapsed={2}
+                  indentWidth={2}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    fontSize: '14px',
+                    fontFamily: 'monospace',
+                    padding: '1rem',
+                    borderRadius: '0.5rem',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="text-sm break-words text-gray-900">{String(selectedCell?.value)}</div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
-} 
+}

@@ -250,92 +250,71 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
                 JSON View
               </TabsTrigger>
             </TabsList>
-            
-            <TabsContent value="table" className="mt-0">
-              <ScrollArea className="h-[600px] w-full">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[50px] sticky left-0 bg-background z-10"></TableHead>
-                        {visibleColumns.map((key) => (
-                          <TableHead key={key} className="min-w-[200px] whitespace-nowrap bg-muted/50">
-                            <div className="flex flex-col gap-2">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className="cursor-pointer hover:text-primary font-medium"
-                                  onClick={() => handleSort(key)}
-                                >
-                                  {key}
-                                  {sortConfig?.key === key && (
-                                    <Badge variant="secondary" className="ml-2">
-                                      {sortConfig.direction === 'asc' ? '↑' : '↓'}
-                                    </Badge>
-                                  )}
-                                </span>
-                              </div>
-                              <div className="relative">
-                                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                  placeholder="Filter..."
-                                  value={filters[key] || ''}
-                                  onChange={(e) => handleFilterChange(key, e.target.value)}
-                                  className="h-8 pl-8"
-                                />
-                              </div>
-                            </div>
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredAndSortedResults.map((result, index) => (
-                        <TableRow key={result._id || index} className="group">
-                          <TableCell className="sticky left-0 bg-background z-10">
+            <TabsContent value="table" className="p-0">
+              <ScrollArea className="h-[600px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]"></TableHead>
+                      {visibleColumns.map((key) => (
+                        <TableHead key={key} className="cursor-pointer" onClick={() => handleSort(key)}>
+                          <div className="flex items-center gap-2">
+                            {key}
+                            {sortConfig?.key === key && (
+                              sortConfig.direction === 'asc' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
+                            )}
+                          </div>
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAndSortedResults.map((result) => (
+                      <>
+                        <TableRow key={result._id}>
+                          <TableCell>
                             <Button
                               variant="ghost"
-                              size="icon"
-                              onClick={() => toggleRow(result._id || index.toString())}
-                              className="opacity-0 group-hover:opacity-100 transition-opacity"
+                              size="sm"
+                              onClick={() => toggleRow(result._id)}
                             >
-                              {expandedRows.has(result._id || index.toString()) ? (
-                                <ChevronUp className="h-4 w-4" />
-                              ) : (
+                              {expandedRows.has(result._id) ? (
                                 <ChevronDown className="h-4 w-4" />
+                              ) : (
+                                <ChevronUp className="h-4 w-4" />
                               )}
                             </Button>
                           </TableCell>
                           {visibleColumns.map((key) => (
-                            <TableCell 
-                              key={key} 
-                              className="min-w-[200px] cursor-pointer group-hover:bg-muted/50 transition-colors"
+                            <TableCell
+                              key={key}
+                              className="cursor-pointer"
                               onClick={() => handleCellClick(key, result[key])}
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="truncate flex-1">
-                                  {formatValue(result[key])}
-                                </span>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                                >
-                                  <Maximize2 className="h-4 w-4" />
-                                </Button>
-                              </div>
+                              {formatValue(result[key])}
                             </TableCell>
                           ))}
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                        {expandedRows.has(result._id) && (
+                          <TableRow>
+                            <TableCell colSpan={visibleColumns.length + 1}>
+                              <div className="p-4 bg-muted/50">
+                                <pre className="whitespace-pre-wrap">
+                                  {JSON.stringify(result, null, 2)}
+                                </pre>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </>
+                    ))}
+                  </TableBody>
+                </Table>
               </ScrollArea>
             </TabsContent>
-
-            <TabsContent value="json" className="mt-0">
+            <TabsContent value="json" className="p-0">
               <ScrollArea className="h-[600px]">
-                <pre className="bg-muted p-4 rounded-md overflow-auto">
+                <pre className="p-4">
                   {JSON.stringify(filteredAndSortedResults, null, 2)}
                 </pre>
               </ScrollArea>
@@ -345,20 +324,18 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
       </Card>
 
       <Dialog open={!!selectedCell} onOpenChange={() => setSelectedCell(null)}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span>{selectedCell?.key}</span>
-              <Badge variant="secondary">
-                {typeof selectedCell?.value === 'object' ? 'Object' : typeof selectedCell?.value}
-              </Badge>
-            </DialogTitle>
+            <DialogTitle>Cell Details</DialogTitle>
           </DialogHeader>
-          <div className="mt-4">
-            <pre className="bg-muted p-4 rounded-md overflow-auto whitespace-pre-wrap">
-              {selectedCell?.value ? JSON.stringify(selectedCell.value, null, 2) : ''}
-            </pre>
-          </div>
+          {selectedCell && (
+            <div className="mt-4">
+              <div className="font-semibold mb-2">{selectedCell.key}</div>
+              <pre className="whitespace-pre-wrap bg-muted p-4 rounded-lg">
+                {JSON.stringify(selectedCell.value, null, 2)}
+              </pre>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

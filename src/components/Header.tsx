@@ -1,4 +1,3 @@
-
 import { Database } from "lucide-react";
 
 const Header = () => {
@@ -22,4 +21,4 @@ const Header = () => {
   );
 };
 
-export default Header;
+export default Header; 

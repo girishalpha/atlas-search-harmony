@@ -1,8 +1,4 @@
-const API_BASE_URL = 'http://localhost:3001/api';
-
 export interface SearchResult {
-  id: string;
-  score: number;
   [key: string]: any;
 }
 
@@ -11,9 +7,11 @@ export interface SearchResponse {
   totalCount: number;
 }
 
-export const searchService = {
+class SearchService {
+  private baseUrl = '/api';
+
   async search(query: string, collection: string): Promise<SearchResponse> {
-    const response = await fetch(`${API_BASE_URL}/search`, {
+    const response = await fetch(`${this.baseUrl}/search`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -22,19 +20,23 @@ export const searchService = {
     });
 
     if (!response.ok) {
-      throw new Error('Search request failed');
+      const error = await response.json();
+      throw new Error(error.error || 'Search failed');
     }
 
     return response.json();
-  },
+  }
 
   async getCollections(): Promise<string[]> {
-    const response = await fetch(`${API_BASE_URL}/collections`);
+    const response = await fetch(`${this.baseUrl}/collections`);
 
     if (!response.ok) {
-      throw new Error('Failed to fetch collections');
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch collections');
     }
 
     return response.json();
-  },
-}; 
+  }
+}
+
+export const searchService = new SearchService(); 

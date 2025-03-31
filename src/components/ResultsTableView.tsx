@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import ProfileView from "./ProfileView";
+import { ProfileView } from "./ProfileView";
 import {
   Tooltip,
   TooltipContent,
@@ -203,9 +203,9 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-200px)] bg-white/95 backdrop-blur-sm rounded-lg border shadow-sm" ref={fullscreenRef}>
+    <div className="flex flex-col h-[calc(100vh-200px)] bg-white rounded-lg border shadow-sm" ref={fullscreenRef}>
       {/* Header Controls */}
-      <div className="flex items-center justify-between p-4 border-b bg-white/95 backdrop-blur-sm">
+      <div className="flex items-center justify-between p-4 border-b bg-white">
         <div className="flex items-center gap-4">
           <Badge variant="outline" className="px-3 h-7 bg-white">
             {filteredResults.length} results found
@@ -232,7 +232,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
             variant="ghost"
             size="sm"
             onClick={toggle}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 hover:bg-gray-100"
           >
             {isFullscreen ? (
               <>
@@ -253,7 +253,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
                 Columns
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 max-h-[300px] overflow-y-auto bg-white/95 backdrop-blur-sm">
+            <DropdownMenuContent align="end" className="w-48 max-h-[300px] overflow-y-auto bg-white">
               {allKeys.map((key) => (
                 <DropdownMenuItem key={key} className="flex items-center gap-2 hover:bg-gray-100">
                   <Checkbox
@@ -299,9 +299,9 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
         {activeTab === "table" && (
           <div className="absolute inset-0 overflow-auto">
             <Table>
-              <TableHeader className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur-sm">
+              <TableHeader className="sticky top-0 z-20 border-b bg-white">
                 <TableRow>
-                  <TableHead className="sticky left-0 bg-white/95 backdrop-blur-sm w-[50px] z-30 border-r">
+                  <TableHead className="sticky left-0 bg-white w-[50px] z-30 border-r">
                     <div className="flex items-center justify-center">
                       <Checkbox
                         checked={selectedRows.size === filteredResults.length}
@@ -309,7 +309,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
                       />
                     </div>
                   </TableHead>
-                  <TableHead className="sticky left-[50px] bg-white/95 backdrop-blur-sm w-[50px] z-30 border-r">
+                  <TableHead className="sticky left-[50px] bg-white w-[50px] z-30 border-r">
                     <div className="flex items-center justify-center">
                       <Button
                         variant="ghost"
@@ -321,7 +321,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
                     </div>
                   </TableHead>
                   {visibleColumns.map((key) => (
-                    <TableHead key={key} className="min-w-[200px] px-4 border-r last:border-r-0 bg-white/95 backdrop-blur-sm">
+                    <TableHead key={key} className="min-w-[200px] px-4 border-r last:border-r-0 bg-white">
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleSort(key)}
@@ -356,7 +356,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
               <TableBody>
                 {filteredResults.map((result) => (
                   <TableRow key={result._id || result.id} className="hover:bg-gray-50">
-                    <TableCell className="sticky left-0 bg-white/95 backdrop-blur-sm z-20 w-[50px] border-r">
+                    <TableCell className="sticky left-0 bg-white z-20 w-[50px] border-r">
                       <div className="flex items-center justify-center">
                         <Checkbox
                           checked={selectedRows.has(result._id || result.id)}
@@ -364,7 +364,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="sticky left-[50px] bg-white/95 backdrop-blur-sm z-20 w-[50px] border-r">
+                    <TableCell className="sticky left-[50px] bg-white z-20 w-[50px] border-r">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -391,7 +391,7 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
                               </span>
                             </TooltipTrigger>
                             <TooltipContent>
-                              <div className="max-w-xs bg-white/95 backdrop-blur-sm p-2 rounded shadow-lg">
+                              <div className="max-w-xs bg-white p-2 rounded shadow-lg">
                                 {typeof result[key] === 'object' ? (
                                   <pre className="text-xs whitespace-pre-wrap text-gray-900">
                                     {JSON.stringify(result[key], null, 2)}
@@ -455,10 +455,12 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
 
         {activeTab === "profile" && selectedProfile && (
           <div className="absolute inset-0 overflow-auto">
-            <ProfileView 
-              data={selectedProfile} 
-              allProfiles={results}
-              onNavigate={handleProfileNavigation}
+            <ProfileView
+              data={selectedProfile}
+              onPrevious={() => handleProfileNavigation('prev')}
+              onNext={() => handleProfileNavigation('next')}
+              hasPrevious={results.findIndex(profile => profile._id === selectedProfile?._id) > 0}
+              hasNext={results.findIndex(profile => profile._id === selectedProfile?._id) < results.length - 1}
             />
           </div>
         )}

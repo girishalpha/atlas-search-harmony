@@ -1,133 +1,186 @@
 "use client";
 
-import * as React from "react";
-import { ChevronLeft, ChevronRight, Mail, Phone, MapPin, Globe, Linkedin, Facebook, Twitter, Github, Briefcase, GraduationCap, Award, Code, Languages, Building2, Users, Calendar, DollarSign, Globe2, FileJson } from "lucide-react";
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { 
+  ChevronLeft, ChevronRight, MapPin, Briefcase, Mail, Phone, Globe, Calendar, Building2, 
+  Users, DollarSign, GraduationCap, Award, Bookmark, Linkedin, Facebook, Twitter, Github,
+  Languages, Clock, User, CalendarDays, Hash, AtSign, Maximize2, Minimize2
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
 import dynamic from 'next/dynamic';
+import { useFullscreen } from "@/components/ui/use-fullscreen";
 
-const ReactJsonView = dynamic(() => import('react-json-view'), { ssr: false });
-
-interface ProfileData {
-  fullName?: string;
-  jobTitle?: string;
-  location?: string;
-  summary?: string;
-  skills?: string[];
-  interests?: string[];
-  languages?: string[];
-  currentPosition?: {
-    company?: string;
-    role?: string;
-    startDate?: string;
-    summary?: string;
-    industry?: string[];
-  };
-  companyInfo?: {
-    name?: string;
-    size?: string;
-    industry?: string;
-    founded?: string;
-    estimatedSalary?: string;
-    socialLinks?: {
-      linkedin?: string;
-      facebook?: string;
-      twitter?: string;
-      github?: string;
-    };
-  };
-  experience?: Array<{
-    company?: string;
-    role?: string;
-    startDate?: string;
-    endDate?: string;
-    summary?: string;
-  }>;
-  education?: Array<{
-    school?: string;
-    degree?: string;
-    field?: string;
-    startDate?: string;
-    endDate?: string;
-    summary?: string;
-  }>;
-  certifications?: Array<{
-    name?: string;
-    issuer?: string;
-    date?: string;
-    url?: string;
-  }>;
-  contact?: {
-    email?: string;
-    phone?: string;
-    address?: string;
-    socialLinks?: {
-      linkedin?: string;
-      facebook?: string;
-      twitter?: string;
-      github?: string;
-    };
-  };
-}
+const ReactJsonView = dynamic(() => import('react-json-view'), {
+  ssr: false,
+  loading: () => <div className="p-4">Loading JSON viewer...</div>
+});
 
 interface ProfileViewProps {
-  data: ProfileData;
-  onPrevious?: () => void;
-  onNext?: () => void;
-  hasPrevious?: boolean;
-  hasNext?: boolean;
+  data: any;
+  onPrevious: () => void;
+  onNext: () => void;
+  hasPrevious: boolean;
+  hasNext: boolean;
 }
 
 export function ProfileView({ data, onPrevious, onNext, hasPrevious, hasNext }: ProfileViewProps) {
   const [isRawExpanded, setIsRawExpanded] = React.useState(false);
+  const { isFullscreen, ref: fullscreenRef, toggle } = useFullscreen();
+  
+  // Helper function to format date strings
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    try {
+      return new Date(dateStr).toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'long'
+      });
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
+  // Helper function to check if a value exists and is not empty
+  const hasValue = (value: any) => {
+    if (Array.isArray(value)) {
+      return value.length > 0;
+    }
+    if (typeof value === 'object' && value !== null) {
+      return Object.keys(value).length > 0;
+    }
+    return value && String(value).trim() !== '';
+  };
+
+  // Helper function to safely render arrays
+  const safeRenderArray = (arr: any, renderFn: (item: any, index: number) => React.ReactNode) => {
+    if (!Array.isArray(arr)) return null;
+    return arr.map(renderFn);
+  };
+
+  // Helper function to safely get name
+  const getFullName = () => {
+    const nameParts = [data.first_name, data.middle_name, data.last_name].filter(Boolean);
+    return nameParts.length > 0 ? nameParts.join(' ') : 'No Name Available';
+  };
+
+  // Helper function to safely render social links
+  const renderSocialLink = (url: string | undefined, icon: React.ReactNode, platform: string, baseUrl?: string) => {
+    if (!hasValue(url)) return null;
+    const fullUrl = baseUrl ? `https://${url}` : url;
+    return (
+      <div className="flex items-center gap-2">
+        {icon}
+        <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+          {platform} Profile
+        </a>
+      </div>
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 overflow-x-hidden">
-      {/* Sticky Navigation */}
-      <div className="sticky top-0 z-50 bg-white shadow-sm">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <button
-            onClick={onPrevious}
-            disabled={!hasPrevious}
-            className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
+    <div className="flex flex-col h-full overflow-hidden bg-gray-50" ref={fullscreenRef}>
+      {/* Sticky Navigation Header */}
+      <div className="flex-none bg-white border-b shadow-sm">
+        <div className="container flex items-center justify-between py-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggle}
+            className="flex items-center gap-2"
           >
-            <ChevronLeft className="w-5 h-5" />
-            Previous
-          </button>
-          <button
-            onClick={onNext}
-            disabled={!hasNext}
-            className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Next
-            <ChevronRight className="w-5 h-5" />
-          </button>
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="w-4 h-4" />
+                Exit Fullscreen
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-4 h-4" />
+                Fullscreen
+              </>
+            )}
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onPrevious}
+              disabled={!hasPrevious}
+            >
+              <ChevronLeft className="w-4 h-4 mr-1" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onNext}
+              disabled={!hasNext}
+            >
+              Next
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8">
+      {/* Scrollable Content */}
+      <div className="flex-1 overflow-y-auto">
         {/* Profile Header */}
-        <div className="relative bg-white rounded-lg shadow-sm overflow-hidden mb-8">
-          <div className="h-48 bg-gradient-to-r from-blue-500 to-blue-600" />
-          <div className="absolute bottom-0 left-0 right-0 p-6">
-            <div className="flex items-end gap-6">
-              <div className="w-32 h-32 rounded-full border-4 border-white bg-gray-200 overflow-hidden">
-                <img
-                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(data.fullName || "")}&background=random`}
-                  alt={data.fullName}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="flex-1">
-                <h1 className="text-3xl font-bold text-gray-900">{data.fullName}</h1>
-                <p className="text-xl text-gray-600">{data.jobTitle}</p>
-                <div className="flex items-center gap-4 mt-2 text-gray-500">
-                  <div className="flex items-center gap-1">
-                    <MapPin className="w-4 h-4" />
-                    <span>{data.location}</span>
+        <div className="bg-white border-b">
+          <div className="h-48 bg-gradient-to-r from-primary/10 to-primary/5"></div>
+          <div className="container pb-6">
+            <div className="flex items-start gap-8 -mt-16">
+              <Avatar className="w-40 h-40 border-4 border-white shadow-lg">
+                <AvatarFallback className="text-4xl bg-primary/10">
+                  {(data.first_name?.[0] || '') + (data.last_name?.[0] || '')}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 pt-16">
+                <div>
+                  <h1 className="text-3xl font-semibold text-gray-900">{getFullName()}</h1>
+                  <div className="flex items-center gap-2 mt-2 text-gray-600">
+                    {hasValue(data.job_title) && (
+                      <>
+                        <Briefcase className="w-5 h-5" />
+                        <span className="text-lg">{data.job_title}</span>
+                      </>
+                    )}
+                    {hasValue(data.location_name) && (
+                      <>
+                        <span>•</span>
+                        <MapPin className="w-5 h-5" />
+                        <span className="text-lg">{data.location_name}</span>
+                      </>
+                    )}
                   </div>
-                  {data.contact?.email && (
-                    <div className="flex items-center gap-1">
-                      <Mail className="w-4 h-4" />
-                      <span>{data.contact.email}</span>
+                  {hasValue(data.summary) && (
+                    <p className="max-w-3xl mt-4 text-lg leading-relaxed text-gray-600">{data.summary}</p>
+                  )}
+                </div>
+                
+                {/* Quick Stats */}
+                <div className="flex items-center gap-8 mt-6 text-gray-600">
+                  {hasValue(data.linkedin_connections) && (
+                    <div className="flex items-center gap-2">
+                      <Linkedin className="w-5 h-5" />
+                      <span className="text-base">{data.linkedin_connections} connections</span>
+                    </div>
+                  )}
+                  {hasValue(data.inferred_years_experience) && (
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-5 h-5" />
+                      <span className="text-base">{data.inferred_years_experience} years experience</span>
+                    </div>
+                  )}
+                  {hasValue(data.birth_year) && (
+                    <div className="flex items-center gap-2">
+                      <CalendarDays className="w-5 h-5" />
+                      <span className="text-base">Born {data.birth_year}</span>
                     </div>
                   )}
                 </div>
@@ -136,364 +189,403 @@ export function ProfileView({ data, onPrevious, onNext, hasPrevious, hasNext }: 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Left Column */}
-          <div className="md:sticky md:top-[72px] h-fit space-y-6">
-            {/* Contact Information */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Contact Information</h2>
-              <div className="space-y-4">
-                {data.contact?.socialLinks && (
-                  <div className="flex items-center gap-4">
-                    {data.contact.socialLinks.linkedin && (
-                      <a
-                        href={data.contact.socialLinks.linkedin}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:text-blue-700"
-                      >
-                        <Linkedin className="w-6 h-6" />
-                      </a>
-                    )}
-                    {data.contact.socialLinks.facebook && (
-                      <a
-                        href={data.contact.socialLinks.facebook}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:text-blue-700"
-                      >
-                        <Facebook className="w-6 h-6" />
-                      </a>
-                    )}
-                    {data.contact.socialLinks.twitter && (
-                      <a
-                        href={data.contact.socialLinks.twitter}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-400 hover:text-blue-500"
-                      >
-                        <Twitter className="w-6 h-6" />
-                      </a>
-                    )}
-                    {data.contact.socialLinks.github && (
-                      <a
-                        href={data.contact.socialLinks.github}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-gray-800 hover:text-gray-900"
-                      >
-                        <Github className="w-6 h-6" />
-                      </a>
-                    )}
+        {/* Main Content */}
+        <div className="container py-8">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+            {/* Left Column - Contact & Basic Info */}
+            <div className="space-y-8 md:sticky md:top-4 h-fit">
+              {/* Contact Information */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <User className="w-5 h-5" />
+                    Contact Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Professional Profiles */}
+                  <div className="space-y-3">
+                    {renderSocialLink(data.linkedin_url, <Linkedin className="w-4 h-4 text-[#0077B5]" />, 'LinkedIn', 'https://')}
+                    {renderSocialLink(data.github_url, <Github className="w-4 h-4 text-[#333]" />, 'GitHub')}
+                    {renderSocialLink(data.twitter_url, <Twitter className="w-4 h-4 text-[#1DA1F2]" />, 'Twitter')}
+                    {renderSocialLink(data.facebook_url, <Facebook className="w-4 h-4 text-[#1877F2]" />, 'Facebook', 'https://')}
                   </div>
-                )}
-                {data.contact?.email && (
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Mail className="w-5 h-5" />
-                    <span>{data.contact.email}</span>
-                  </div>
-                )}
-                {data.contact?.phone && (
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <Phone className="w-5 h-5" />
-                    <span>{data.contact.phone}</span>
-                  </div>
-                )}
-                {data.contact?.address && (
-                  <div className="flex items-center gap-2 text-gray-600">
-                    <MapPin className="w-5 h-5" />
-                    <span>{data.contact.address}</span>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            {/* Skills & Languages */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Skills & Languages</h2>
-              <div className="space-y-4">
-                {Array.isArray(data.skills) && data.skills.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-500 mb-2">Skills</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {data.skills.map((skill, index) => (
-                        <span
-                          key={index}
-                          className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {Array.isArray(data.languages) && data.languages.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-500 mb-2">Languages</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {data.languages.map((language, index) => (
-                        <span
-                          key={index}
-                          className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm"
-                        >
-                          {language}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {Array.isArray(data.interests) && data.interests.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-500 mb-2">Interests</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {data.interests.map((interest, index) => (
-                        <span
-                          key={index}
-                          className="px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm"
-                        >
-                          {interest}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+                  <Separator />
 
-          {/* Right Column */}
-          <div className="md:col-span-2 space-y-6">
-            {/* Current Position */}
-            {data.currentPosition && (
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Current Position</h2>
-                <div className="space-y-4">
-                  <div className="flex items-start gap-4">
-                    <div className="p-2 bg-blue-100 rounded-lg">
-                      <Briefcase className="w-6 h-6 text-blue-600" />
+                  {/* Contact Details */}
+                  {hasValue(data.work_email) && (
+                    <div className="flex items-center gap-2">
+                      <Mail className="w-4 h-4 text-gray-500" />
+                      <a href={`mailto:${data.work_email}`} className="text-primary hover:underline">
+                        {data.work_email}
+                      </a>
                     </div>
-                    <div>
-                      <h3 className="text-xl font-medium text-gray-900">{data.currentPosition.role}</h3>
-                      <p className="text-gray-600">{data.currentPosition.company}</p>
-                      <p className="text-sm text-gray-500 mt-1">{data.currentPosition.startDate}</p>
-                      {data.currentPosition.summary && (
-                        <p className="mt-2 text-gray-600">{data.currentPosition.summary}</p>
-                      )}
-                      {data.currentPosition.industry && data.currentPosition.industry.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mt-3">
-                          {data.currentPosition.industry.map((industry, index) => (
-                            <span
-                              key={index}
-                              className="px-2 py-1 bg-gray-100 text-gray-800 rounded-full text-sm"
-                            >
-                              {industry}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                  )}
+                  {hasValue(data.mobile_phone) && (
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-4 h-4 text-gray-500" />
+                      <span>{data.mobile_phone}</span>
                     </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Company Information */}
-            {data.companyInfo && (
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Company Information</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="flex items-center gap-3">
-                    <Building2 className="w-5 h-5 text-gray-500" />
-                    <div>
-                      <p className="text-sm text-gray-500">Company Name</p>
-                      <p className="text-gray-900">{data.companyInfo.name}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Users className="w-5 h-5 text-gray-500" />
-                    <div>
-                      <p className="text-sm text-gray-500">Company Size</p>
-                      <p className="text-gray-900">{data.companyInfo.size}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Code className="w-5 h-5 text-gray-500" />
-                    <div>
-                      <p className="text-sm text-gray-500">Industry</p>
-                      <p className="text-gray-900">{data.companyInfo.industry}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Calendar className="w-5 h-5 text-gray-500" />
-                    <div>
-                      <p className="text-sm text-gray-500">Founded</p>
-                      <p className="text-gray-900">{data.companyInfo.founded}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <DollarSign className="w-5 h-5 text-gray-500" />
-                    <div>
-                      <p className="text-sm text-gray-500">Estimated Salary</p>
-                      <p className="text-gray-900">{data.companyInfo.estimatedSalary}</p>
-                    </div>
-                  </div>
-                  {data.companyInfo.socialLinks && (
-                    <div className="flex items-center gap-3">
-                      <Globe2 className="w-5 h-5 text-gray-500" />
+                  )}
+                  {hasValue(data.location_street_address) && (
+                    <div className="flex items-start gap-2">
+                      <MapPin className="w-4 h-4 mt-1 text-gray-500" />
                       <div>
-                        <p className="text-sm text-gray-500">Social Links</p>
-                        <div className="flex gap-2 mt-1">
-                          {data.companyInfo.socialLinks.linkedin && (
-                            <a
-                              href={data.companyInfo.socialLinks.linkedin}
+                        <p>{data.location_street_address}</p>
+                        {data.location_address_line_2 && <p>{data.location_address_line_2}</p>}
+                        <p>
+                          {[data.location_locality, data.location_region, data.location_postal_code]
+                            .filter(Boolean)
+                            .join(', ')}
+                        </p>
+                        {data.location_country && <p>{data.location_country}</p>}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Skills & Languages */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Award className="w-5 h-5" />
+                    Skills & Languages
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Skills */}
+                  {(hasValue(data.skills) || hasValue(data.interests)) && (
+                    <div>
+                      <h3 className="mb-2 font-medium text-gray-900">Skills & Interests</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {safeRenderArray(data.skills, (skill: string, index: number) => (
+                          <Badge key={`skill-${index}`} variant="secondary">
+                            {skill}
+                          </Badge>
+                        ))}
+                        {safeRenderArray(data.interests, (interest: string, index: number) => (
+                          <Badge key={`interest-${index}`} variant="outline">
+                            {interest}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Languages */}
+                  {hasValue(data.languages) && (
+                    <>
+                      <Separator />
+                      <div>
+                        <h3 className="flex items-center gap-2 mb-2 font-medium text-gray-900">
+                          <Languages className="w-4 h-4" />
+                          Languages
+                        </h3>
+                        <div className="space-y-2">
+                          {typeof data.languages === 'object' ? (
+                            <ReactJsonView
+                              src={data.languages}
+                              theme="rjv-default"
+                              name={false}
+                              collapsed={2}
+                              enableClipboard={false}
+                            />
+                          ) : (
+                            <p className="text-gray-600">{String(data.languages)}</p>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Middle Column - Experience & Education */}
+            <div className="space-y-8 md:col-span-2">
+              {/* Current Position */}
+              {hasValue(data.job_title) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Briefcase className="w-5 h-5" />
+                      Current Position
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex items-start gap-4">
+                      <div className="p-2 rounded bg-primary/10">
+                        <Building2 className="w-6 h-6 text-primary" />
+                      </div>
+                      <div>
+                        <h3 className="font-medium text-gray-900">{data.job_title}</h3>
+                        <p className="text-gray-600">{data.job_company_name}</p>
+                        {hasValue(data.job_start_date) && (
+                          <p className="text-sm text-gray-500">
+                            {formatDate(data.job_start_date)} - Present
+                          </p>
+                        )}
+                        {hasValue(data.job_summary) && (
+                          <p className="mt-2 text-gray-700">{data.job_summary}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2 mt-3">
+                          {[data.industry, data.job_title_role, data.job_title_sub_role]
+                            .filter(Boolean)
+                            .map((badge, index) => (
+                              <Badge key={index} variant="outline">{badge}</Badge>
+                            ))
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Company Details */}
+              {hasValue(data.job_company_name) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Building2 className="w-5 h-5" />
+                      Company Information
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-6">
+                      <div className="space-y-4">
+                        {hasValue(data.job_company_size) && (
+                          <div>
+                            <div className="flex items-center gap-2 text-gray-700">
+                              <Users className="w-4 h-4" />
+                              <span className="font-medium">Company Size</span>
+                            </div>
+                            <p className="mt-1 text-gray-600">{data.job_company_size} employees</p>
+                          </div>
+                        )}
+                        {hasValue(data.job_company_industry) && (
+                          <div>
+                            <div className="flex items-center gap-2 text-gray-700">
+                              <Briefcase className="w-4 h-4" />
+                              <span className="font-medium">Industry</span>
+                            </div>
+                            <p className="mt-1 text-gray-600">{data.job_company_industry}</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-4">
+                        {hasValue(data.job_company_founded) && (
+                          <div>
+                            <div className="flex items-center gap-2 text-gray-700">
+                              <Calendar className="w-4 h-4" />
+                              <span className="font-medium">Founded</span>
+                            </div>
+                            <p className="mt-1 text-gray-600">{data.job_company_founded}</p>
+                          </div>
+                        )}
+                        {hasValue(data.inferred_salary) && (
+                          <div>
+                            <div className="flex items-center gap-2 text-gray-700">
+                              <DollarSign className="w-4 h-4" />
+                              <span className="font-medium">Estimated Salary</span>
+                            </div>
+                            <p className="mt-1 text-gray-600">{data.inferred_salary}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Company Social Links */}
+                    {(hasValue(data.job_company_linkedin_url) || 
+                      hasValue(data.job_company_facebook_url) || 
+                      hasValue(data.job_company_twitter_url)) && (
+                      <>
+                        <Separator className="my-4" />
+                        <div className="flex gap-4">
+                          {hasValue(data.job_company_linkedin_url) && (
+                            <a 
+                              href={data.job_company_linkedin_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-blue-600 hover:text-blue-700"
+                              className="text-[#0077B5] hover:text-[#0077B5]/80"
                             >
                               <Linkedin className="w-5 h-5" />
                             </a>
                           )}
-                          {data.companyInfo.socialLinks.facebook && (
-                            <a
-                              href={data.companyInfo.socialLinks.facebook}
+                          {hasValue(data.job_company_facebook_url) && (
+                            <a 
+                              href={data.job_company_facebook_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-blue-600 hover:text-blue-700"
+                              className="text-[#1877F2] hover:text-[#1877F2]/80"
                             >
                               <Facebook className="w-5 h-5" />
                             </a>
                           )}
-                          {data.companyInfo.socialLinks.twitter && (
-                            <a
-                              href={data.companyInfo.socialLinks.twitter}
+                          {hasValue(data.job_company_twitter_url) && (
+                            <a 
+                              href={data.job_company_twitter_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-blue-400 hover:text-blue-500"
+                              className="text-[#1DA1F2] hover:text-[#1DA1F2]/80"
                             >
                               <Twitter className="w-5 h-5" />
                             </a>
                           )}
-                          {data.companyInfo.socialLinks.github && (
-                            <a
-                              href={data.companyInfo.socialLinks.github}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-gray-800 hover:text-gray-900"
-                            >
-                              <Github className="w-5 h-5" />
-                            </a>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Company Location */}
+                    {(hasValue(data.job_company_location_street_address) || 
+                      hasValue(data.job_company_location_locality)) && (
+                      <>
+                        <Separator className="my-4" />
+                        <div>
+                          <div className="flex items-center gap-2 mb-2 text-gray-700">
+                            <MapPin className="w-4 h-4" />
+                            <span className="font-medium">Location</span>
+                          </div>
+                          <p className="text-gray-600">
+                            {data.job_company_location_street_address && (
+                              <>{data.job_company_location_street_address}<br /></>
+                            )}
+                            {data.job_company_location_address_line_2 && (
+                              <>{data.job_company_location_address_line_2}<br /></>
+                            )}
+                            {[
+                              data.job_company_location_locality,
+                              data.job_company_location_region,
+                              data.job_company_location_postal_code
+                            ].filter(Boolean).join(', ')}
+                            {data.job_company_location_country && (
+                              <><br />{data.job_company_location_country}</>
+                            )}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Experience & Education */}
+              {(hasValue(data.experience) || hasValue(data.education)) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <GraduationCap className="w-5 h-5" />
+                      Experience & Education
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    {/* Experience */}
+                    {hasValue(data.experience) && (
+                      <div>
+                        <h3 className="mb-3 font-medium text-gray-900">Experience</h3>
+                        <div className="pl-4 border-l-2 border-gray-200">
+                          {typeof data.experience === 'object' ? (
+                            <ReactJsonView
+                              src={data.experience}
+                              theme="rjv-default"
+                              name={false}
+                              collapsed={2}
+                              enableClipboard={false}
+                            />
+                          ) : (
+                            <p className="text-gray-700">{String(data.experience)}</p>
                           )}
                         </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+                    )}
 
-            {/* Experience */}
-            {data.experience && data.experience.length > 0 && (
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Experience</h2>
-                <div className="space-y-6">
-                  {data.experience.map((exp, index) => (
-                    <div key={index} className="flex items-start gap-4">
-                      <div className="p-2 bg-gray-100 rounded-lg">
-                        <Briefcase className="w-6 h-6 text-gray-600" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-medium text-gray-900">{exp.role}</h3>
-                        <p className="text-gray-600">{exp.company}</p>
-                        <p className="text-sm text-gray-500 mt-1">
-                          {exp.startDate} - {exp.endDate || "Present"}
-                        </p>
-                        {exp.summary && <p className="mt-2 text-gray-600">{exp.summary}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Education */}
-            {data.education && data.education.length > 0 && (
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Education</h2>
-                <div className="space-y-6">
-                  {data.education.map((edu, index) => (
-                    <div key={index} className="flex items-start gap-4">
-                      <div className="p-2 bg-gray-100 rounded-lg">
-                        <GraduationCap className="w-6 h-6 text-gray-600" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-medium text-gray-900">{edu.degree}</h3>
-                        <p className="text-gray-600">{edu.school}</p>
-                        <p className="text-sm text-gray-500 mt-1">
-                          {edu.startDate} - {edu.endDate || "Present"}
-                        </p>
-                        {edu.field && (
-                          <p className="text-sm text-gray-600 mt-1">Field of Study: {edu.field}</p>
-                        )}
-                        {edu.summary && <p className="mt-2 text-gray-600">{edu.summary}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Certifications */}
-            {data.certifications && data.certifications.length > 0 && (
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Certifications</h2>
-                <div className="space-y-4">
-                  {data.certifications.map((cert, index) => (
-                    <div key={index} className="flex items-start gap-4">
-                      <div className="p-2 bg-gray-100 rounded-lg">
-                        <Award className="w-6 h-6 text-gray-600" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-medium text-gray-900">{cert.name}</h3>
-                        <p className="text-gray-600">{cert.issuer}</p>
-                        <p className="text-sm text-gray-500 mt-1">{cert.date}</p>
-                        {cert.url && (
-                          <a
-                            href={cert.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-700 text-sm mt-2 inline-block"
-                          >
-                            View Certificate
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Raw Data */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <button
-                onClick={() => setIsRawExpanded(!isRawExpanded)}
-                className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
-              >
-                <FileJson className="w-5 h-5" />
-                <span className="font-medium">Raw Data</span>
-              </button>
-              {isRawExpanded && (
-                <div className="mt-4">
-                  <ReactJsonView
-                    src={data}
-                    name={false}
-                    theme="monokai"
-                    displayDataTypes={false}
-                    enableClipboard={false}
-                    style={{ backgroundColor: "transparent" }}
-                  />
-                </div>
+                    {/* Education */}
+                    {hasValue(data.education) && (
+                      <>
+                        {hasValue(data.experience) && <Separator className="my-4" />}
+                        <div>
+                          <h3 className="mb-3 font-medium text-gray-900">Education</h3>
+                          <div className="pl-4 border-l-2 border-gray-200">
+                            {typeof data.education === 'object' ? (
+                              <ReactJsonView
+                                src={data.education}
+                                theme="rjv-default"
+                                name={false}
+                                collapsed={2}
+                                enableClipboard={false}
+                              />
+                            ) : (
+                              <p className="text-gray-700">{String(data.education)}</p>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
               )}
+
+              {/* Certifications */}
+              {hasValue(data.certifications) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Award className="w-5 h-5" />
+                      Certifications
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {typeof data.certifications === 'object' ? (
+                      <ReactJsonView
+                        src={data.certifications}
+                        theme="rjv-default"
+                        name={false}
+                        collapsed={2}
+                        enableClipboard={false}
+                      />
+                    ) : (
+                      <p className="text-gray-700">{String(data.certifications)}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Raw Data (Expandable) */}
+              <Card>
+                <CardHeader 
+                  className="transition-colors cursor-pointer hover:bg-gray-50" 
+                  onClick={() => setIsRawExpanded(!isRawExpanded)}
+                >
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Hash className="w-5 h-5" />
+                      Raw Data
+                    </CardTitle>
+                    <Button variant="ghost" size="sm">
+                      {isRawExpanded ? 'Collapse' : 'Expand'}
+                    </Button>
+                  </div>
+                </CardHeader>
+                {isRawExpanded && (
+                  <CardContent>
+                    <div className="rounded-lg bg-gray-50">
+                      <ReactJsonView
+                        src={data}
+                        theme="rjv-default"
+                        name={false}
+                        collapsed={2}
+                        enableClipboard={true}
+                        style={{
+                          backgroundColor: 'transparent',
+                          padding: '1rem',
+                        }}
+                      />
+                    </div>
+                  </CardContent>
+                )}
+              </Card>
             </div>
           </div>
         </div>

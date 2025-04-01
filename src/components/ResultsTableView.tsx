@@ -60,25 +60,37 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const { isFullscreen, ref: fullscreenRef, toggle } = useFullscreen();
 
+  // Safely compute all keys from results
   const allKeys = useMemo(() => {
+    if (!Array.isArray(results) || results.length === 0) {
+      return [];
+    }
     const keys = Array.from(
-      new Set(results.flatMap((result) => Object.keys(result)))
+      new Set(results.flatMap((result) => Object.keys(result || {})))
     ).filter(key => key !== '_id').sort();
     keys.unshift('_id');
     return keys;
   }, [results]);
 
+  // Update visible columns when allKeys changes
   React.useEffect(() => {
-    setVisibleColumns(allKeys);
+    if (allKeys.length > 0) {
+      setVisibleColumns(allKeys);
+    }
   }, [allKeys]);
 
+  // Safely format values
   const formatValue = (value: any): string => {
     if (value === null || value === undefined) return '';
     if (typeof value === 'object') {
       if (Array.isArray(value)) {
         return value.join(', ');
       }
-      return JSON.stringify(value);
+      try {
+        return JSON.stringify(value);
+      } catch (e) {
+        return '';
+      }
     }
     return String(value);
   };
@@ -157,40 +169,68 @@ export default function ResultsTableView({ results, isLoading }: ResultsTableVie
     window.URL.revokeObjectURL(url);
   };
 
+  // Safely compute filtered results
   const filteredResults = useMemo(() => {
+    if (!Array.isArray(results)) {
+      return [];
+    }
+    
     let filtered = results;
     
-    if (Object.keys(filters).length > 0) {
-      filtered = filtered.filter((result) =>
-        Object.entries(filters).every(([key, value]) =>
-          formatValue(result[key]).toLowerCase().includes(value.toLowerCase())
-        )
-      );
-    }
+    try {
+      if (Object.keys(filters).length > 0) {
+        filtered = filtered.filter((result) =>
+          Object.entries(filters).every(([key, value]) => {
+            try {
+              return formatValue(result[key]).toLowerCase().includes(value.toLowerCase());
+            } catch (e) {
+              return false;
+            }
+          })
+        );
+      }
 
-    if (sortConfig) {
-      filtered = [...filtered].sort((a, b) => {
-        const aValue = a[sortConfig.key];
-        const bValue = b[sortConfig.key];
-        if (aValue === bValue) return 0;
-        if (aValue === null || aValue === undefined) return 1;
-        if (bValue === null || bValue === undefined) return -1;
-        const comparison = aValue < bValue ? -1 : 1;
-        return sortConfig.direction === 'asc' ? comparison : -comparison;
-      });
+      if (sortConfig) {
+        filtered = [...filtered].sort((a, b) => {
+          try {
+            const aValue = a[sortConfig.key];
+            const bValue = b[sortConfig.key];
+            if (aValue === bValue) return 0;
+            if (aValue === null || aValue === undefined) return 1;
+            if (bValue === null || bValue === undefined) return -1;
+            const comparison = aValue < bValue ? -1 : 1;
+            return sortConfig.direction === 'asc' ? comparison : -comparison;
+          } catch (e) {
+            return 0;
+          }
+        });
+      }
+    } catch (e) {
+      console.error('Error filtering/sorting results:', e);
+      return results;
     }
 
     return filtered;
   }, [results, filters, sortConfig]);
 
+  // Update selected profile when results change
   React.useEffect(() => {
-    if (results.length > 0 && !selectedProfile) {
+    if (Array.isArray(results) && results.length > 0 && !selectedProfile) {
       setSelectedProfile(results[0]);
     }
   }, [results, selectedProfile]);
 
   if (isLoading) {
     return <LoadingScreen />;
+  }
+
+  if (!Array.isArray(results)) {
+    return (
+      <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
+        <Search className="w-8 h-8 mb-2" />
+        <p>Invalid results format</p>
+      </div>
+    );
   }
 
   if (results.length === 0) {

@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
+import Fuse from 'fuse.js';
+import type { IFuseOptions, FuseResult } from 'fuse.js';
+import { Worker } from 'worker_threads';
+import path from 'path';
 
 const uri = process.env.MONGODB_URI;
 if (!uri) {
@@ -7,6 +11,28 @@ if (!uri) {
 }
 
 const client = new MongoClient(uri);
+
+// Cache for storing search results
+const searchCache = new Map<string, any[]>();
+const fuseOptions: IFuseOptions<any> = {
+  keys: [
+    { name: 'full_name', weight: 5 },
+    { name: 'first_name', weight: 5 },
+    { name: 'last_name', weight: 5 },
+    { name: 'job_title', weight: 4 },
+    { name: 'job_company_name', weight: 4 },
+    { name: 'industry', weight: 4 },
+    { name: 'summary', weight: 4 },
+    { name: 'location_name', weight: 3 },
+    { name: 'job_company_location_name', weight: 3 },
+    { name: 'location_locality', weight: 3 },
+    { name: 'location_region', weight: 3 },
+    { name: 'location_country', weight: 3 }
+  ],
+  threshold: 0.3,
+  includeScore: true,
+  useExtendedSearch: true
+};
 
 export async function POST(request: Request) {
   try {
@@ -34,97 +60,58 @@ export async function POST(request: Request) {
       );
     }
 
-    // Perform comprehensive search across all relevant fields
-    const searchResults = await searchCollection.aggregate([
-      {
-        $search: {
-          index: "default",
-          compound: {
-            should: [
-              // Name fields with highest boost
-              {
-                text: {
-                  query: query,
-                  path: ["full_name", "first_name", "last_name"],
-                  score: {
-                    boost: {
-                      value: 5
-                    }
-                  }
-                }
-              },
-              // Job related fields
-              {
-                text: {
-                  query: query,
-                  path: ["job_title", "job_company_name", "industry", "summary"],
-                  score: {
-                    boost: {
-                      value: 4
-                    }
-                  }
-                }
-              },
-              // Location fields
-              {
-                text: {
-                  query: query,
-                  path: ["location_name", "job_company_location_name", "location_locality", "location_region", "location_country"],
-                  score: {
-                    boost: {
-                      value: 3
-                    }
-                  }
-                }
-              },
-              // Contact and profile fields
-              {
-                text: {
-                  query: query,
-                  path: ["work_email", "linkedin_url", "facebook_url", "phone_numbers", "emails"],
-                  score: {
-                    boost: {
-                      value: 2
-                    }
-                  }
-                }
-              },
-              // All other fields with fuzzy matching
-              {
-                text: {
-                  query: query,
-                  path: "*",
-                  fuzzy: {
-                    maxEdits: 2,
-                    prefixLength: 1
-                  },
-                  score: {
-                    boost: {
-                      value: 1
-                    }
-                  }
-                }
-              }
-            ],
-            minimumShouldMatch: 1
-          }
-        }
-      },
-      {
-        $limit: 50
-      }
-    ]).toArray();
+    // Check cache first
+    const cacheKey = `${collection}:${query}`;
+    if (searchCache.has(cacheKey)) {
+      return NextResponse.json({
+        results: searchCache.get(cacheKey),
+        totalCount: searchCache.get(cacheKey)?.length || 0
+      });
+    }
+
+    // Get all documents from the collection
+    const documents = await searchCollection.find({}).toArray();
+
+    // Process search in chunks without worker threads
+    const CHUNK_SIZE = 1000;
+    const chunks = [];
+    for (let i = 0; i < documents.length; i += CHUNK_SIZE) {
+      chunks.push(documents.slice(i, i + CHUNK_SIZE));
+    }
+
+    let results: FuseResult<any>[] = [];
+    let progress = 0;
+
+    for (const chunk of chunks) {
+      const fuse = new Fuse(chunk, fuseOptions);
+      const chunkResults = fuse.search(query);
+      results.push(...chunkResults);
+      
+      progress = Math.min(100, Math.floor((results.length / documents.length) * 100));
+    }
+
+    // Sort results by score
+    const sortedResults = results
+      .sort((a, b) => (b.score || 0) - (a.score || 0))
+      .map(result => ({
+        ...result.item,
+        score: result.score
+      }));
+
+    // Cache the results
+    searchCache.set(cacheKey, sortedResults);
 
     await client.close();
 
     return NextResponse.json({
-      results: searchResults,
-      totalCount: searchResults.length
+      results: sortedResults,
+      totalCount: sortedResults.length,
+      progress: 100
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Search error:', error);
     return NextResponse.json(
-      { error: 'Failed to perform search' },
+      { error: 'Search failed', details: error.message },
       { status: 500 }
     );
   }

@@ -17,6 +17,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingCollections, setIsLoadingCollections] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchProgress, setSearchProgress] = useState<number | undefined>(undefined);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -27,7 +28,7 @@ export default function Home() {
         setCollections(collectionsList);
         setError(null);
       } catch (err) {
-        setError("Failed to load collections. Please check your MongoDB Atlas credentials.");
+        setError("Failed to load collections. Please check your MongoDB connection.");
         console.error(err);
       } finally {
         setIsLoadingCollections(false);
@@ -41,15 +42,18 @@ export default function Home() {
     setIsLoading(true);
     setResults([]);
     setError(null);
+    setSearchProgress(0);
 
     try {
       const response = await searchService.search(query, collection);
       setResults(response.results);
+      setSearchProgress(100);
     } catch (err) {
       setError("Search failed. Please check your query and try again.");
       console.error(err);
     } finally {
       setIsLoading(false);
+      setSearchProgress(undefined);
     }
   };
 
@@ -61,7 +65,7 @@ export default function Home() {
       <main className="flex-1 flex flex-col items-center px-6 py-8 gap-8">
         <div className="text-center max-w-2xl">
           <h1 className="text-4xl font-bold tracking-tight mb-4 text-primary">
-            Atlas Search Harmony
+            Local Search Harmony
           </h1>
           <h2 className="text-2xl font-semibold mb-3 text-secondary-foreground">
             Advanced Data Search Utility
@@ -82,7 +86,8 @@ export default function Home() {
           <SearchBar 
             onSearch={handleSearch} 
             collections={collections} 
-            isLoading={isLoading || isLoadingCollections} 
+            isLoading={isLoading || isLoadingCollections}
+            progress={searchProgress}
           />
         </div>
 

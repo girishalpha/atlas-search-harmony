@@ -1,10 +1,12 @@
 export interface SearchResult {
   [key: string]: any;
+  score?: number;
 }
 
 export interface SearchResponse {
   results: SearchResult[];
   totalCount: number;
+  progress?: number;
 }
 
 class SearchService {

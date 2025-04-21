@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
 import Fuse from 'fuse.js';
 import type { IFuseOptions, FuseResult } from 'fuse.js';
-import { Worker } from 'worker_threads';
-import path from 'path';
 
 const uri = process.env.MONGODB_URI;
 if (!uri) {
@@ -14,24 +12,56 @@ const client = new MongoClient(uri);
 
 // Cache for storing search results
 const searchCache = new Map<string, any[]>();
-const fuseOptions: IFuseOptions<any> = {
-  keys: [
-    { name: 'full_name', weight: 5 },
-    { name: 'first_name', weight: 5 },
-    { name: 'last_name', weight: 5 },
-    { name: 'job_title', weight: 4 },
-    { name: 'job_company_name', weight: 4 },
-    { name: 'industry', weight: 4 },
-    { name: 'summary', weight: 4 },
-    { name: 'location_name', weight: 3 },
-    { name: 'job_company_location_name', weight: 3 },
-    { name: 'location_locality', weight: 3 },
-    { name: 'location_region', weight: 3 },
-    { name: 'location_country', weight: 3 }
-  ],
-  threshold: 0.3,
-  includeScore: true,
-  useExtendedSearch: true
+
+// Function to create Fuse instance with optimized options
+const createFuseInstance = (documents: any[], query: string) => {
+  // Split query into words and phrases
+  const phrases = query.match(/"([^"]+)"/g) || [];
+  const words = query.replace(/"([^"]+)"/g, '').trim().split(/\s+/).filter(Boolean);
+  
+  // Create a combined search pattern
+  const searchPattern = [
+    ...phrases.map(p => p.replace(/"/g, '')), // Exact phrases
+    ...words // Individual words
+  ].filter(Boolean);
+
+  const fuseOptions: IFuseOptions<any> = {
+    keys: [
+      { name: 'full_name', weight: 5 },
+      { name: 'first_name', weight: 5 },
+      { name: 'last_name', weight: 5 },
+      { name: 'job_title', weight: 4 },
+      { name: 'job_company_name', weight: 4 },
+      { name: 'industry', weight: 4 },
+      { name: 'summary', weight: 4 },
+      { name: 'location_name', weight: 3 },
+      { name: 'job_company_location_name', weight: 3 },
+      { name: 'location_locality', weight: 3 },
+      { name: 'location_region', weight: 3 },
+      { name: 'location_country', weight: 3 }
+    ],
+    threshold: 0.3,
+    includeScore: true,
+    useExtendedSearch: true,
+    findAllMatches: true,
+    ignoreLocation: true,
+    minMatchCharLength: 2
+  };
+
+  const fuse = new Fuse(documents, fuseOptions);
+
+  // Search for each pattern and combine results
+  const allResults = searchPattern.reduce((acc: FuseResult<any>[], pattern) => {
+    const results = fuse.search(pattern);
+    return [...acc, ...results];
+  }, []);
+
+  // Remove duplicates and sort by score
+  const uniqueResults = Array.from(
+    new Map(allResults.map(result => [result.item._id, result])).values()
+  ).sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  return uniqueResults;
 };
 
 export async function POST(request: Request) {
@@ -72,7 +102,7 @@ export async function POST(request: Request) {
     // Get all documents from the collection
     const documents = await searchCollection.find({}).toArray();
 
-    // Process search in chunks without worker threads
+    // Process search in chunks
     const CHUNK_SIZE = 1000;
     const chunks = [];
     for (let i = 0; i < documents.length; i += CHUNK_SIZE) {
@@ -83,14 +113,13 @@ export async function POST(request: Request) {
     let progress = 0;
 
     for (const chunk of chunks) {
-      const fuse = new Fuse(chunk, fuseOptions);
-      const chunkResults = fuse.search(query);
+      const chunkResults = createFuseInstance(chunk, query);
       results.push(...chunkResults);
       
       progress = Math.min(100, Math.floor((results.length / documents.length) * 100));
     }
 
-    // Sort results by score
+    // Sort and format results
     const sortedResults = results
       .sort((a, b) => (b.score || 0) - (a.score || 0))
       .map(result => ({
